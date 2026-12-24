@@ -24,11 +24,12 @@ flowchart LR
 
 ## Results
 
-Measured on one laptop with a real PostgreSQL. The scripts are in [`load/`](load) and [`evals/`](evals).
+Measured on one laptop with a real PostgreSQL, except the Kafka run, which happens in [CI](https://github.com/DheerajSoni2001/recourse/actions) on every push. The scripts are in [`load/`](load) and [`evals/`](evals).
 
 | Result | Conditions |
 |---|---|
 | **1,000 of 1,000 disputes refunded exactly once** | 5,000 deliveries, up to 40 at a time, with 1,246 simulated crashes just before commit |
+| **2,000 disputes correct after killing every worker** | Whole system in CI with real Kafka and Redis. Each request sent twice, both workers force-killed midway and restarted |
 | **4,734 reads/sec, p99 16 ms** | 1M stored disputes, 4 API processes, 32 connections, 7 s run |
 | **2,886 writes/sec, p99 25 ms** | Same setup, 6 s run, rate limiter off. About 1% were correctly refused as already open |
 | **54.5 ms to 0.17 ms** | Customer history lookup on 1M rows, without and with its index |
