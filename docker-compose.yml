@@ -1,0 +1,70 @@
+name: recourse
+x-app: &app
+  build: .
+  image: recourse-app
+  environment: &env
+    DATABASE_URL: postgresql://recourse:recourse@postgres:5432/recourse
+    KAFKA_BOOTSTRAP: kafka:9092
+    REDIS_URL: redis://redis:6379/0
+    JWT_SECRET: ${JWT_SECRET:-local-development-secret-change-me-please}
+    APP_ENV: ${APP_ENV:-dev}
+    RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-60}
+    LLM_PROVIDER: ${LLM_PROVIDER:-rules}
+    LLM_BASE_URL: ${LLM_BASE_URL:-https://api.groq.com/openai/v1}
+    LLM_MODEL: ${LLM_MODEL:-}
+    LLM_API_KEY: ${LLM_API_KEY:-}
+  depends_on: &deps
+    postgres: {condition: service_healthy}
+    kafka: {condition: service_healthy}
+    redis: {condition: service_healthy}
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment: {POSTGRES_USER: recourse, POSTGRES_PASSWORD: recourse, POSTGRES_DB: recourse}
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U recourse"], interval: 2s, retries: 30}
+  redis:
+    image: redis:7-alpine
+    healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 2s, retries: 30}
+  kafka:
+    image: apache/kafka:3.9.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+  setup:
+    <<: *app
+    command: ["python", "-m", "app.setup"]
+  api:
+    <<: *app
+    ports: ["127.0.0.1:8080:8000"]
+    command: ["uvicorn", "app.api:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4", "--no-access-log"]
+    depends_on: {setup: {condition: service_completed_successfully}}
+  relay:
+    <<: *app
+    command: ["python", "-m", "app.relay"]
+    restart: unless-stopped
+    depends_on: {setup: {condition: service_completed_successfully}}
+  worker:
+    <<: *app
+    command: ["python", "-m", "app.worker"]
+    restart: unless-stopped
+    deploy: {replicas: 2}
+    depends_on: {setup: {condition: service_completed_successfully}}
+  test:
+    <<: *app
+    profiles: ["test"]
+    command: ["pytest", "-q"]

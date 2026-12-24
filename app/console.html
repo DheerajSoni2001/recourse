@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recourse review desk</title>
+<style>
+:root{--ink:#17231f;--mute:#5c6b65;--line:#d5ddd8;--bg:#f3f6f4;--card:#fff;--go:#0b6b4b;--stop:#a3341f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:24px 16px}h1{font-size:24px;margin:0}h2{font-size:18px;margin:32px 0 12px}
+p{margin:6px 0}.mute{color:var(--mute)}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin:12px 0}
+label{display:grid;gap:4px;font-size:14px}input,select,textarea,button{font:inherit;padding:8px 10px;border:1px solid #aab6b0;border-radius:6px;background:#fff;color:inherit}
+textarea{width:100%}button{cursor:pointer;background:var(--go);border-color:var(--go);color:#fff}button.stop{background:#fff;color:var(--stop);border-color:var(--stop)}
+:focus-visible{outline:3px solid #7cc4a8;outline-offset:2px}.stats{display:flex;gap:28px;flex-wrap:wrap}.stats b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+#note{min-height:24px}
+</style><main>
+<h1>Recourse review desk</h1><p class="mute">The agent refunds only what the records prove. Everything else waits here.</p>
+<div class="stats card" id="stats">Loading…</div>
+<h2>Try a dispute</h2>
+<form class="card" id="form"><div class="row">
+<label>Reason<select name="reason"><option value="not_delivered">Not delivered</option><option value="duplicate_charge">Charged twice</option><option value="returned">Returned</option><option value="damaged">Damaged</option></select></label>
+<label>What records show<select name="fact"><option value="lost">Courier lost parcel</option><option value="delivered">Delivered</option><option value="returned">Return received</option><option value="twice">Card charged twice</option></select></label>
+<label>Amount (₹)<input name="amount" type="number" value="499" min="1" max="100000" required></label></div>
+<p><label>Customer message<textarea name="message" rows="2" required>My parcel never arrived.</textarea></label></p>
+<button>Open dispute</button><p id="note" role="status"></p></form>
+<h2>Waiting for a person</h2><div id="queue"></div></main>
+<script>
+const $=s=>document.querySelector(s),rupees=p=>'₹'+(p/100).toLocaleString('en-IN');let desk,cust;
+async function call(url,opt={},token=desk){const r=await fetch(url,{...opt,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token,...opt.headers}});const b=await r.json();if(!r.ok)throw Error(typeof b.detail==='string'?b.detail:'Request failed');return b}
+const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
+async function refresh(){const[s,q]=await Promise.all([call('/stats'),call('/reviews')]);
+$('#stats').replaceChildren(...[['Refunded',s.refunded],['Waiting for review',s.pending_review],['Rejected',s.rejected],['Investigating',s.investigating]].map(([k,v])=>{const d=el('div',k,'mute');d.prepend(el('b',v));return d}));
+if(document.activeElement?.closest('#queue'))return;
+$('#queue').replaceChildren(...(q.length?q.map(card):[el('p','Nothing is waiting.','mute')]))}
+function card(d){const c=el('div','','card');c.append(el('strong',`${rupees(d.amount_paise)} · ${d.reason.replace('_',' ')}`),el('p','“'+d.message+'”'),
+el('p',`Agent suggests: ${d.action||'none'}. ${d.rationale||''}`),el('p','Needs a person because: '+(d.guard_reasons||['automatic investigation failed']).join('; '),'mute'));
+const row=el('div','','row'),note=el('input','');note.placeholder='Note for the audit log';note.setAttribute('aria-label','Note for the audit log');row.append(note);
+for(const[a,t]of[['refund','Approve refund'],['reject','Reject']]){const b=el('button',t,a==='reject'?'stop':'');b.onclick=async()=>{try{await call('/reviews/'+d.id,{method:'POST',body:JSON.stringify({action:a,note:note.value||'Reviewed in console'})})}catch(e){$('#note').textContent=e.message}b.blur();refresh()};row.append(b)}c.append(row);return c}
+$('#form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),fact=f.get('fact'),amount=Math.round(f.get('amount')*100);
+try{const p=await call('/dev/payments',{method:'POST',body:JSON.stringify({customer_id:cust.id,amount_paise:amount,delivery_status:fact==='twice'?'delivered':fact,captures:fact==='twice'?2:1})});
+const d=await call('/disputes',{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({payment_id:p.id,reason:f.get('reason'),message:f.get('message'),amount_paise:amount})},cust.token);
+$('#note').textContent='Investigating…';for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,250));const x=await call('/disputes/'+d.id,{},cust.token);if(x.status!=='investigating'){$('#note').textContent=x.status==='refunded'?'Refunded automatically.':'Sent to a person for review.';break}}
+const id='demo-'+crypto.randomUUID().slice(0,8);cust={id,token:(await call('/dev/token?role=customer&user_id='+id,{method:'POST'})).token}}catch(err){$('#note').textContent=err.message}refresh()};
+(async()=>{try{desk=(await call('/dev/token?role=reviewer&user_id=demo-reviewer',{method:'POST'},'')).token;const id='demo-'+crypto.randomUUID().slice(0,8);cust={id,token:(await call('/dev/token?role=customer&user_id='+id,{method:'POST'},'')).token};await refresh();setInterval(refresh,3000)}catch{$('#stats').textContent='This demo page only works with APP_ENV=dev.'}})();
+</script></html>
