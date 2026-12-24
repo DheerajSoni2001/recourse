@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 import redis.asyncio as redis
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from redis.exceptions import RedisError
 
@@ -54,6 +55,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Recourse", lifespan=lifespan)
+app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 Customer = Annotated[auth.User, Depends(auth.require("customer"))]
 Reviewer = Annotated[auth.User, Depends(auth.require("reviewer"))]
 

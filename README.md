@@ -8,7 +8,7 @@ An agent checks the payment records and refund policy, then proposes a decision.
 
 **[Try to beat the guard in your browser](https://dheerajsoni2001.github.io/recourse/)**
 
-![The review desk, with refund totals, a form to open a dispute, and cases waiting for a person](docs/review-desk.png)
+![The review desk: a queue of waiting disputes, the selected claim with its records, and buttons to approve or reject](docs/review-desk.png)
 
 ## How it works
 

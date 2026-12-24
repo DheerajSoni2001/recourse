@@ -1,42 +1,73 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Recourse review desk</title>
 <style>
-:root{--ink:#17231f;--mute:#5c6b65;--line:#d5ddd8;--bg:#f3f6f4;--card:#fff;--go:#0b6b4b;--stop:#a3341f}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
-main{max-width:960px;margin:auto;padding:24px 16px}h1{font-size:24px;margin:0}h2{font-size:18px;margin:32px 0 12px}
-p{margin:6px 0}.mute{color:var(--mute)}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
-.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin:12px 0}
-label{display:grid;gap:4px;font-size:14px}input,select,textarea,button{font:inherit;padding:8px 10px;border:1px solid #aab6b0;border-radius:6px;background:#fff;color:inherit}
-textarea{width:100%}button{cursor:pointer;background:var(--go);border-color:var(--go);color:#fff}button.stop{background:#fff;color:var(--stop);border-color:var(--stop)}
-:focus-visible{outline:3px solid #7cc4a8;outline-offset:2px}.stats{display:flex;gap:28px;flex-wrap:wrap}.stats b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
-#note{min-height:24px}
-</style><main>
-<h1>Recourse review desk</h1><p class="mute">The agent refunds only what the records prove. Everything else waits here.</p>
-<div class="stats card" id="stats">Loading…</div>
-<h2>Try a dispute</h2>
-<form class="card" id="form"><div class="row">
-<label>Reason<select name="reason"><option value="not_delivered">Not delivered</option><option value="duplicate_charge">Charged twice</option><option value="returned">Returned</option><option value="damaged">Damaged</option></select></label>
-<label>What records show<select name="fact"><option value="lost">Courier lost parcel</option><option value="delivered">Delivered</option><option value="returned">Return received</option><option value="twice">Card charged twice</option></select></label>
-<label>Amount (₹)<input name="amount" type="number" value="499" min="1" max="100000" required></label></div>
-<p><label>Customer message<textarea name="message" rows="2" required>My parcel never arrived.</textarea></label></p>
-<button>Open dispute</button><p id="note" role="status"></p></form>
-<h2>Waiting for a person</h2><div id="queue"></div></main>
+@font-face{font-family:Instrument;src:url(/static/instrument-sans.woff2) format("woff2");font-weight:400 700}
+:root{--ink:#0b1b3a;--mute:#51607b;--line:#d5deee;--blue:#1c4fe0;--pale:#edf3ff;--stop:#c93517;color-scheme:light}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}body{margin:0;background:var(--pale);color:var(--ink);font:16px/1.5 Instrument,"Segoe UI",system-ui,sans-serif;height:100vh;display:grid;grid-template-rows:auto 1fr}
+button,input,select,textarea{font:inherit;color:inherit}:focus-visible{outline:3px solid #8fb0ff;outline-offset:2px}h1,h2,p,dl,dd,ol{margin:0;padding:0}
+header{display:flex;align-items:center;gap:34px;padding:14px 26px}header h1{font-size:19px;display:flex;gap:10px;align-items:center;font-weight:650}header svg{width:28px;height:28px}
+.stats{display:flex;gap:28px;margin-left:auto}.stats div{display:flex;gap:7px;align-items:baseline;color:var(--mute);font-size:15px}.stats b{color:var(--ink);font-size:20px;font-variant-numeric:tabular-nums}
+.btn{border:1px solid #b9c8e6;background:#fff;border-radius:9px;padding:10px 16px;min-height:44px;font-weight:600;cursor:pointer}.btn:hover{border-color:var(--blue);color:var(--blue)}.btn.go{background:var(--blue);border-color:var(--blue);color:#fff}.btn.go:hover{background:#153eb5}.btn.yes{color:var(--blue);border-color:#a9bff0}.btn.yes:hover{background:var(--pale)}.btn.no{color:var(--stop);border-color:#e8bcb1}.btn.no:hover{background:#fdf1ee}.btn:disabled{opacity:.5;cursor:default}
+main{display:grid;grid-template-columns:330px 1fr 350px;margin:0 26px 26px;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 1px 0 #cbd8f0,0 26px 60px -40px #1c3f8f66;min-height:0}
+.queue{border-right:1px solid var(--line);overflow:auto;padding:20px 12px}.queue h2,.side h2{font-size:15px;font-weight:600;color:var(--mute);margin-bottom:10px}.queue h2{padding:0 12px}
+.queue button{display:grid;grid-template-columns:1fr auto;gap:0 12px;width:100%;text-align:left;border:0;background:none;border-radius:10px;padding:11px 12px;cursor:pointer}.queue button:hover{background:#f5f8ff}.queue button[aria-current=true]{background:var(--pale)}.queue b{font-weight:600}.queue span{font-weight:600;font-variant-numeric:tabular-nums}.queue small{grid-column:1/-1;font-size:14.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.case{overflow:auto;padding:28px 36px}.case .top{display:flex;justify-content:space-between;gap:20px;align-items:baseline;color:var(--mute)}.case .amt{font-size:54px;font-weight:600;letter-spacing:-.03em;line-height:1.1;font-variant-numeric:tabular-nums}.case blockquote{margin:18px 0 28px;font-size:23px;line-height:1.35;letter-spacing:-.012em;max-width:34ch}
+.gates{list-style:none;display:grid;grid-template-columns:repeat(7,1fr);position:relative;margin:0 0 30px}.gates:before{content:"";position:absolute;left:0;right:0;top:12px;height:4px;border-radius:2px;background:var(--line)}.gates li{font-size:14px;font-weight:600;position:relative;text-align:right}.gates li:before{content:"";display:block;width:5px;height:28px;border-radius:3px;background:var(--blue);margin:0 0 9px calc(100% - 5px)}.gates li.no{color:var(--stop)}.gates li.no:before{background:var(--stop);height:40px;margin-top:-6px;margin-bottom:3px}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:16px 0;gap:14px}.facts dt{font-size:14.5px;color:var(--mute)}.facts dd{font-weight:600}
+.log{list-style:none;margin-top:24px;display:grid;gap:8px}.log li{display:grid;grid-template-columns:84px 1fr;color:var(--mute);font-size:15px}.log b{color:var(--ink);font-weight:600}
+.side{border-left:1px solid var(--line);padding:24px;display:flex;flex-direction:column;overflow:auto}.side .says{font-size:22px;font-weight:600;letter-spacing:-.015em;line-height:1.25}.side p{color:var(--mute)}.why{margin:8px 0 0;padding:0;list-style:none}.why li{color:var(--stop);font-weight:550;padding:9px 0;border-bottom:1px solid var(--line)}.why li::first-letter{text-transform:uppercase}
+.act{margin-top:auto;padding-top:24px;display:grid;gap:10px}.act label,dialog label{display:grid;gap:5px;font-size:14.5px;color:var(--mute)}input,select,textarea{border:1px solid #b9c8e6;border-radius:9px;background:#fff;padding:10px 12px;font-size:16px;width:100%;color:var(--ink)}textarea{resize:vertical;min-height:76px}
+.empty{grid-column:2/-1;display:grid;place-content:center;text-align:center;gap:6px;padding:40px}.empty b{font-size:26px;letter-spacing:-.02em}.empty p{color:var(--mute);max-width:42ch;margin-bottom:12px}.empty .btn{justify-self:center}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 20px;border-radius:10px;font-weight:550;max-width:calc(100vw - 32px)}#toast:empty{display:none}
+dialog{border:0;border-radius:16px;padding:28px;width:min(520px,calc(100vw - 32px));color:var(--ink)}dialog::backdrop{background:#0b1b3a80}dialog h2{font-size:24px;letter-spacing:-.02em}dialog form{display:grid;gap:14px;margin-top:16px}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.row{display:flex;justify-content:flex-end;gap:10px;margin-top:6px}
+@media(max-width:1100px){body{height:auto}main{grid-template-columns:280px 1fr}.side{grid-column:1/-1;border-left:0;border-top:1px solid var(--line)}}
+@media(max-width:760px){header{flex-wrap:wrap;gap:12px 18px;padding:14px 16px}.stats{order:3;width:100%;margin:0;justify-content:space-between;gap:10px}.stats div{flex-direction:column;gap:0;font-size:14px}header h1{font-size:18px}header .btn{margin-left:auto;padding:10px 12px;font-size:15px}main{grid-template-columns:1fr;margin:0 12px 16px}.queue{border-right:0;border-bottom:1px solid var(--line);max-height:232px}.case{padding:22px 18px}.case .amt{font-size:42px}.case blockquote{font-size:20px;margin-bottom:20px}.facts{grid-template-columns:1fr 1fr}.gates{grid-template-columns:1fr;gap:4px}.gates:before{display:none}.gates li{display:flex;gap:10px;align-items:center;text-align:left}.gates li:before,.gates li.no:before{margin:0;height:20px}.empty{grid-column:1}}
+</style>
+</head>
+<body>
+<header><h1><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#1c4fe0"/><path d="M5 16h22M11 9v14M21 9v14" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>Review desk</h1><div class="stats" id="stats"></div><button class="btn" id="new">Open a test dispute</button></header>
+<main><nav class="queue" aria-label="Disputes waiting for a person"><h2>Waiting for a person</h2><div id="queue"></div></nav>
+<section class="case" id="case" hidden></section><aside class="side" id="side" hidden></aside>
+<div class="empty" id="empty"><b>Loading</b><p>Connecting to the API.</p></div></main>
+<div id="toast" role="status"></div>
+<dialog id="dialog" aria-labelledby="dt"><h2 id="dt">Open a test dispute</h2><form method="dialog" id="form">
+<div class="two"><label>Customer says<select name="reason"><option value="not_delivered">Not delivered</option><option value="duplicate_charge">Charged twice</option><option value="returned">Returned it</option><option value="damaged">Damaged</option></select></label><label>Records show<select name="fact"><option value="lost">Courier lost it</option><option value="delivered">Delivered</option><option value="returned">Return received</option><option value="twice">Card charged twice</option></select></label></div>
+<label>Amount in rupees<input name="amount" type="number" min="1" max="100000" value="499" required></label><label>Message<textarea name="message" minlength="3" maxlength="2000" required>My parcel never arrived.</textarea></label>
+<div class="row"><button class="btn" type="button" id="cancel">Cancel</button><button class="btn go" type="submit">Open dispute</button></div></form></dialog>
 <script>
-const $=s=>document.querySelector(s),rupees=p=>'₹'+(p/100).toLocaleString('en-IN');let desk,cust;
-async function call(url,opt={},token=desk){const r=await fetch(url,{...opt,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token,...opt.headers}});const b=await r.json();if(!r.ok)throw Error(typeof b.detail==='string'?b.detail:'Request failed');return b}
-const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
-async function refresh(){const[s,q]=await Promise.all([call('/stats'),call('/reviews')]);
-$('#stats').replaceChildren(...[['Refunded',s.refunded],['Waiting for review',s.pending_review],['Rejected',s.rejected],['Investigating',s.investigating]].map(([k,v])=>{const d=el('div',k,'mute');d.prepend(el('b',v));return d}));
-if(document.activeElement?.closest('#queue'))return;
-$('#queue').replaceChildren(...(q.length?q.map(card):[el('p','Nothing is waiting.','mute')]))}
-function card(d){const c=el('div','','card');c.append(el('strong',`${rupees(d.amount_paise)} · ${d.reason.replace('_',' ')}`),el('p','“'+d.message+'”'),
-el('p',`Agent suggests: ${d.action||'none'}. ${d.rationale||''}`),el('p','Needs a person because: '+(d.guard_reasons||['automatic investigation failed']).join('; '),'mute'));
-const row=el('div','','row'),note=el('input','');note.placeholder='Note for the audit log';note.setAttribute('aria-label','Note for the audit log');row.append(note);
-for(const[a,t]of[['refund','Approve refund'],['reject','Reject']]){const b=el('button',t,a==='reject'?'stop':'');b.onclick=async()=>{try{await call('/reviews/'+d.id,{method:'POST',body:JSON.stringify({action:a,note:note.value||'Reviewed in console'})})}catch(e){$('#note').textContent=e.message}b.blur();refresh()};row.append(b)}c.append(row);return c}
-$('#form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),fact=f.get('fact'),amount=Math.round(f.get('amount')*100);
-try{const p=await call('/dev/payments',{method:'POST',body:JSON.stringify({customer_id:cust.id,amount_paise:amount,delivery_status:fact==='twice'?'delivered':fact,captures:fact==='twice'?2:1})});
-const d=await call('/disputes',{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({payment_id:p.id,reason:f.get('reason'),message:f.get('message'),amount_paise:amount})},cust.token);
-$('#note').textContent='Investigating…';for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,250));const x=await call('/disputes/'+d.id,{},cust.token);if(x.status!=='investigating'){$('#note').textContent=x.status==='refunded'?'Refunded automatically.':'Sent to a person for review.';break}}
-const id='demo-'+crypto.randomUUID().slice(0,8);cust={id,token:(await call('/dev/token?role=customer&user_id='+id,{method:'POST'})).token}}catch(err){$('#note').textContent=err.message}refresh()};
-(async()=>{try{desk=(await call('/dev/token?role=reviewer&user_id=demo-reviewer',{method:'POST'},'')).token;const id='demo-'+crypto.randomUUID().slice(0,8);cust={id,token:(await call('/dev/token?role=customer&user_id='+id,{method:'POST'},'')).token};await refresh();setInterval(refresh,3000)}catch{$('#stats').textContent='This demo page only works with APP_ENV=dev.'}})();
-</script></html>
+const $=s=>document.querySelector(s),rupees=p=>'₹'+(p/100).toLocaleString('en-IN'),REASON={not_delivered:'Not delivered',duplicate_charge:'Charged twice',returned:'Returned',damaged:'Damaged',other:'Other'},RECORD={lost:'Courier lost it',delivered:'Delivered',returned:'Return received',pending:'On the way'};
+const GATES=[['Proposal','only refunds'],['Confidence','low confidence'],['Policy','cited policy'],['Amount','amount above'],['Records','records do not'],['History','too many recent'],['Message','message looks']];
+let desk,selected=null,queue=[],shown=null,toastTimer;
+const el=(tag,text='',cls='')=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
+const toast=t=>{$('#toast').textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').textContent='',4500)};
+async function call(url,options={},token=desk){const r=await fetch(url,{...options,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token,...options.headers}});const b=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof b.detail==='string'?b.detail:'The request failed');return b}
+const token=(id,role)=>call(`/dev/token?role=${role}&user_id=${id}`,{method:'POST'},'').then(r=>r.token);
+async function refresh(){const[s,q]=await Promise.all([call('/stats'),call('/reviews')]);queue=q;
+$('#stats').replaceChildren(...[['waiting',s.pending_review],['refunded',s.refunded],['rejected',s.rejected]].map(([k,v])=>{const d=el('div');d.append(el('b',v.toLocaleString('en-IN')),k);return d}));
+const key=q.map(d=>d.id).join();if(key!==shown){shown=key;$('#queue').replaceChildren(...q.map(d=>{const b=el('button');b.append(el('b',REASON[d.reason]),el('span',rupees(d.amount_paise)),el('small',d.message));b.setAttribute('aria-current',d.id===selected);b.onclick=()=>open(d.id);return b}))}
+if(!q.some(d=>d.id===selected)){if(q.length)await open(q[0].id);else{selected=null;$('#case').hidden=$('#side').hidden=true;$('#empty').hidden=false;$('#empty').replaceChildren(el('b','Nobody is waiting'),el('p','Disputes that fail a check appear here. Open a test dispute to see one.'));const b=el('button','Open a test dispute','btn go');b.onclick=()=>$('#dialog').showModal();$('#empty').append(b)}}}
+async function open(id){selected=id;[...$('#queue').children].forEach((b,i)=>b.setAttribute('aria-current',queue[i]?.id===id));const d=await call('/disputes/'+id);if(selected!==id)return;
+const x=d.decision,p=x?.evidence.payment,why=x?.guard_reasons??['automatic investigation failed'],C=$('#case'),S=$('#side');$('#empty').hidden=true;C.hidden=S.hidden=false;
+const top=el('div','','top');top.append(el('span',REASON[d.reason]),el('span',new Date(d.created_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})));
+const gates=el('ol','','gates');GATES.forEach(([name,key])=>{const no=why.some(w=>w.startsWith(key)),li=el('li',name,no?'no':'');li.setAttribute('aria-label',name+(no?': stopped here':': passed'));gates.append(li)});
+const facts=el('dl','','facts');if(p)for(const[k,v]of[['Delivery',RECORD[p.delivery_status]],['Charged',p.captures===1?'Once':p.captures+' times'],['Already refunded',rupees(p.refunded_paise)],['Recent disputes',x.evidence.recent_disputes]]){const w=el('div');w.append(el('dt',k),el('dd',v));facts.append(w)}
+const log=el('ol','','log');for(const h of d.history){const li=el('li');li.append(el('span',new Date(h.created_at).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})));const t=el('span');t.append(el('b',h.event.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase())),' by '+h.actor.replace(':',' '));li.append(t);log.append(li)}
+C.replaceChildren(top,el('div',rupees(d.amount_paise),'amt'),el('blockquote','“'+d.message+'”'),...(x?[gates,facts]:[]),log);C.scrollTop=0;
+const list=el('ul','','why');why.forEach(w=>list.append(el('li',w)));const act=el('div','','act'),label=el('label','Note for the audit log'),note=el('textarea');note.placeholder='What did you check?';label.append(note);act.append(label);
+for(const[action,text,cls]of[['refund','Approve '+rupees(d.amount_paise)+' refund','yes'],['reject','Reject claim','no']]){const b=el('button',text,'btn '+cls);b.onclick=async()=>{if(note.value.trim().length<3){toast('Add a short note first, so the decision can be explained later.');note.focus();return}act.querySelectorAll('button').forEach(z=>z.disabled=true);try{await call('/reviews/'+id,{method:'POST',body:JSON.stringify({action,note:note.value.trim()})});toast(action==='refund'?rupees(d.amount_paise)+' refunded':'Claim rejected');selected=null}catch(e){toast(e.message)}await refresh()};act.append(b)}
+S.replaceChildren(el('h2','Agent proposes'),el('div',x?{refund:'Refund',reject:'Reject',escalate:'Ask a person'}[x.action]:'Nothing','says'),el('p',x?x.rationale:'The investigation did not finish.'));const h=el('h2','Why it stopped');h.style.marginTop='28px';S.append(h,list,act)}
+$('#new').onclick=()=>$('#dialog').showModal();$('#cancel').onclick=()=>$('#dialog').close();
+$('#form').onsubmit=async()=>{const f=new FormData($('#form')),fact=f.get('fact'),amount=Math.round(f.get('amount')*100),id='demo-'+crypto.randomUUID().slice(0,8);toast('Investigating');
+try{const mine=await token(id,'customer'),pay=await call('/dev/payments',{method:'POST',body:JSON.stringify({customer_id:id,amount_paise:amount,delivery_status:fact==='twice'?'delivered':fact,captures:fact==='twice'?2:1})});
+const d=await call('/disputes',{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({payment_id:pay.id,reason:f.get('reason'),message:f.get('message'),amount_paise:amount})},mine);let status='investigating';
+for(let i=0;i<60&&status==='investigating';i++){await new Promise(r=>setTimeout(r,250));status=(await call('/disputes/'+d.id,{},mine)).status}
+toast(status==='refunded'?rupees(amount)+' refunded automatically. Every check passed.':status==='pending_review'?'Stopped by a check and added to the queue.':'Still investigating. Is the worker running?');if(status==='pending_review')selected=d.id;await refresh();if(status==='pending_review')await open(d.id)}catch(e){toast(e.message)}};
+(async()=>{try{desk=await token('demo-reviewer','reviewer')}catch{$('#empty').replaceChildren(el('b','Demo mode is off'),el('p','This page signs in with the demo routes, which exist only when APP_ENV=dev.'));return}
+try{await refresh()}catch(e){toast(e.message)}setInterval(()=>refresh().catch(()=>toast('Lost contact with the API. Trying again.')),3000)})();
+</script>
+</body>
+</html>
